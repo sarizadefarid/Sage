@@ -7,7 +7,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from dotenv import load_dotenv
 
-from app.handlers import chat, start, voice
+from app.handlers import chat, start
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -21,7 +21,6 @@ dp = Dispatcher()
 
 dp.include_router(start.router)
 dp.include_router(chat.router)
-dp.include_router(voice.router)
 
 bot = Bot(
     token=BOT_TOKEN,

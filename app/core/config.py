@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str
     bot_token: str
     test_database_url: str
-    TAVILY_API_KEY: str
+    TAVILY_API_KEY: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -7,7 +7,6 @@ from openai.types.chat import (
 
 from app.core.config import settings
 
-
 client = AsyncOpenAI(
     api_key=settings.OPENAI_API_KEY,
     timeout=60.0,
@@ -45,18 +44,3 @@ def extract_text_from_response(response: ChatCompletion) -> str:
         raise ValueError("OpenAI returned an empty response.")
 
     return content.strip()
-
-
-async def transcribe_audio(audio_path: str) -> str:
-    with open(audio_path, "rb") as audio_file:
-        transcription = await client.audio.transcriptions.create(
-            model="gpt-4o-mini-transcribe",
-            file=audio_file,
-        )
-
-    text = transcription.text.strip()
-
-    if not text:
-        raise ValueError("Audio transcription returned empty text.")
-
-    return text

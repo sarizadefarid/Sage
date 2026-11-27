@@ -208,6 +208,31 @@ You are Sage.
 """
 
 
+SEARCH_TOOL: ChatCompletionToolParam = {
+    "type": "function",
+    "function": {
+        "name": "search_web",
+        "description": (
+            "Search the internet for current information, "
+            "recent news, latest releases, technology updates, "
+            "and time-sensitive facts."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "The search query.",
+                }
+            },
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+}
+
+
 async def generate_response(
     user_message: str,
     conversation_history: list[dict],
@@ -235,6 +260,56 @@ async def generate_response(
         }
     )
 
-    response = await send_request_to_openai(messages=messages)
+    response = await send_request_to_openai(
+        messages=messages,
+        tools=[SEARCH_TOOL],
+    )
+
+    for _ in range(3):
+        assistant_message = response.choices[0].message
+
+        if not assistant_message.tool_calls:
+            return extract_text_from_response(response)
+
+        messages.append(assistant_message)
+
+        for tool_call in assistant_message.tool_calls:
+            if tool_call.function.name != "search_web":
+                continue
+
+            arguments = json.loads(tool_call.function.arguments)
+
+            query = arguments["query"]
+
+            search_results = await research_web(query)
+
+            tool_result = {
+                "query": query,
+                "answer": search_results.get("answer"),
+                "results": [
+                    {
+                        "title": item.get("title"),
+                        "url": item.get("url"),
+                        "content": item.get("content"),
+                    }
+                    for item in search_results.get("results", [])
+                ],
+            }
+
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": json.dumps(
+                        tool_result,
+                        ensure_ascii=False,
+                    ),
+                }
+            )
+
+        response = await send_request_to_openai(
+            messages=messages,
+            tools=[SEARCH_TOOL],
+        )
 
     return extract_text_from_response(response)

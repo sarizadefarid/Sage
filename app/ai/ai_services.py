@@ -1,15 +1,9 @@
-import json
-
-from openai.types.chat import (
-    ChatCompletionMessageParam,
-    ChatCompletionToolParam,
-)
+from openai.types.chat import ChatCompletionMessageParam
 
 from app.ai.client import (
     extract_text_from_response,
     send_request_to_openai,
 )
-from app.research.research_service import research_web
 
 
 def get_system_prompt() -> str:

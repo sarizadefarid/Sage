@@ -9,6 +9,8 @@ from sqlalchemy.pool import NullPool
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if not DATABASE_URL:

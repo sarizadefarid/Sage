@@ -4,8 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     DATABASE_URL: str
     OPENAI_API_KEY: str
-    bot_token: str
-    test_database_url: str
+    BOT_TOKEN: str
+    test_database_url: str = ""
     TAVILY_API_KEY: str | None = None
 
     model_config = SettingsConfigDict(

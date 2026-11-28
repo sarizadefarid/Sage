@@ -11,6 +11,8 @@ dependencies = [
     "pydantic-settings",
     "httpx",
     "aiogram",
+    "sqlalchemy[asyncio]",
+    "greenlet",
     "sqlalchemy",
     "alembic",
 ]

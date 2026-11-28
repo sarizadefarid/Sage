@@ -13,7 +13,8 @@ dependencies = [
     "aiogram",
     "sqlalchemy[asyncio]",
     "greenlet",
-    "sqlalchemy",
+    "asyncpg",
+    "openai",
     "alembic",
 ]
 

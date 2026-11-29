@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, FSInputFile
+from aiogram.types import FSInputFile, Message
 
 from app.database import SessionLocal
 from app.services.chat_services import process_message
@@ -23,10 +23,8 @@ async def handle_voice_message(
     message: Message,
     state: FSMContext
 ):
-    base_dir = Path(__file__).resolve().parents[1]
-
-    incoming_dir = base_dir / "storage" / "audio" / "incoming"
-    outgoing_dir = base_dir / "storage" / "audio" / "outgoing"
+    incoming_dir = Path("/tmp/sage/audio/incoming")
+    outgoing_dir = Path("/tmp/sage/audio/outgoing")
 
     incoming_dir.mkdir(parents=True, exist_ok=True)
     outgoing_dir.mkdir(parents=True, exist_ok=True)

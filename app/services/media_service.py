@@ -5,6 +5,8 @@ from uuid import uuid4
 
 import yt_dlp
 
+from app.core.deno_runtime import get_deno_path
+
 logger = logging.getLogger(__name__)
 
 MEDIA_DIR = Path("/tmp/sage_media")
@@ -15,11 +17,17 @@ async def extract_audio_from_youtube(url: str) -> str:
     output_template = str(MEDIA_DIR / "%(title)s.%(ext)s")
 
     options = {
-        "format": "bestaudio/best",
-        "outtmpl": output_template,
-        "noplaylist": True,
-        "quiet": True,
-    }
+    "format": "bestaudio/best",
+    "outtmpl": output_template,
+    "noplaylist": True,
+    "quiet": True,
+    "js_runtimes": {
+        "deno": {
+            "path": get_deno_path(),
+        }
+    },
+    "remote_components": ["ejs:github"],
+}
 
     def download():
         with yt_dlp.YoutubeDL(options) as ydl:

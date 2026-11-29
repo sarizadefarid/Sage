@@ -16,7 +16,7 @@ dependencies = [
     "asyncpg",
     "openai",
     "alembic",
-    "yt-dlp"
+    "yt-dlp[default]"
 ]
 
 [tool.vercel]

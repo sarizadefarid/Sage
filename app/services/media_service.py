@@ -7,8 +7,8 @@ import yt_dlp
 
 logger = logging.getLogger(__name__)
 
-MEDIA_DIR = Path("media_files")
-MEDIA_DIR.mkdir(exist_ok=True)
+MEDIA_DIR = Path("/tmp/sage_media")
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 async def extract_audio_from_youtube(url: str) -> str:
@@ -20,7 +20,7 @@ async def extract_audio_from_youtube(url: str) -> str:
         "noplaylist": True,
         "quiet": True,
     }
-    
+
     def download():
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=True)

@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from aiogram.types import Update
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -8,10 +9,19 @@ from app.bot import bot, dp
 
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+
+    await bot.session.close()
+    await dp.storage.close()
+
+
 app = FastAPI(
     title="Sage Bot API",
     description="API for Sage Telegram Bot",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 app.include_router(chat.router)

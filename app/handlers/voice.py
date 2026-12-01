@@ -19,10 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.message(ChatStates.waiting_for_message, F.voice)
-async def handle_voice_message(
-    message: Message,
-    state: FSMContext
-):
+async def handle_voice_message(message: Message, state: FSMContext):
     incoming_dir = Path("/tmp/sage/audio/incoming")
     outgoing_dir = Path("/tmp/sage/audio/outgoing")
 
@@ -35,7 +32,7 @@ async def handle_voice_message(
     try:
         await message.bot.download(
             message.voice,
-            destination=audio_path
+            destination=audio_path,
         )
 
         await message.answer("🎙 Səsin mətnə çevrilir...")
@@ -43,6 +40,9 @@ async def handle_voice_message(
         transcription = await process_voice_message(audio_path)
 
         telegram_user = message.from_user
+
+        if telegram_user is None:
+            raise ValueError("Telegram istifadəçisi müəyyən edilmədi.")
 
         async with SessionLocal() as db:
             user = await get_or_create_user(
@@ -63,28 +63,26 @@ async def handle_voice_message(
 
         if live_voice:
             try:
-                await process_text_to_speech(response, speech_path)
+                await process_text_to_speech(
+                    response,
+                    speech_path,
+                )
 
-                await message.answer_audio(
-                    audio=FSInputFile(speech_path),
-                    caption="🔊 Sage AI"
+                await message.answer_voice(
+                    voice=FSInputFile(speech_path),
+                    caption="🔊 Sage AI",
                 )
 
             except Exception:
-                logger.exception("TTS failed. Falling back to text.")
-
-                await message.answer(
-                    f"🎙 Eşidilən mətn: {transcription}\n\n"
-                    f"🤖 Sage: {response}",
-                    parse_mode=None
+                logger.exception(
+                    "TTS failed. Falling back to text."
                 )
 
-        else:
-            await message.answer(
-                f"🎙 Eşidilən mətn: {transcription}\n\n"
-                f"🤖 Sage: {response}",
-                parse_mode=None
-            )
+        await message.answer(
+            f"🎙 Eşidilən mətn:\n{transcription}\n\n"
+            f"🤖 Sage:\n{response}",
+            parse_mode=None,
+        )
 
     except Exception:
         logger.exception("Voice message processing failed.")

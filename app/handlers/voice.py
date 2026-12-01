@@ -30,7 +30,7 @@ async def handle_voice_message(
     outgoing_dir.mkdir(parents=True, exist_ok=True)
 
     audio_path = incoming_dir / f"{uuid4().hex}.ogg"
-    speech_path = outgoing_dir / f"{uuid4().hex}.mp3"
+    speech_path = outgoing_dir / f"{uuid4().hex}.ogg"
 
     try:
         await message.bot.download(
@@ -62,20 +62,33 @@ async def handle_voice_message(
         live_voice = data.get("live_voice", False)
 
         if live_voice:
-            await process_text_to_speech(response, speech_path)
+            try:
+                await process_text_to_speech(response, speech_path)
 
-            await message.answer_audio(
-                audio=FSInputFile(speech_path),
-                caption="🔊 Sage AI"
-            )
+                await message.answer_audio(
+                    audio=FSInputFile(speech_path),
+                    caption="🔊 Sage AI"
+                )
+
+            except Exception:
+                logger.exception("TTS failed. Falling back to text.")
+
+                await message.answer(
+                    f"🎙 Eşidilən mətn: {transcription}\n\n"
+                    f"🤖 Sage: {response}",
+                    parse_mode=None
+                )
+
         else:
             await message.answer(
                 f"🎙 Eşidilən mətn: {transcription}\n\n"
-                f"🤖 Sage: {response}"
+                f"🤖 Sage: {response}",
+                parse_mode=None
             )
 
     except Exception:
         logger.exception("Voice message processing failed.")
+
         await message.answer(
             "Səs mesajını emal edərkən xəta baş verdi."
         )

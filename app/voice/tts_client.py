@@ -9,7 +9,7 @@ async def generate_speech(text: str, output_path: Path) -> None:
         voice="marin",
         input=text,
         instructions="Speak naturally and clearly.",
-        response_format="mp3",
+        response_format="opus",
     )
 
     response.write_to_file(output_path)

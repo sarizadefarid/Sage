@@ -17,3 +17,5 @@ app/storage/audio/incoming/*
 app/storage/audio/outgoing/*
 
 media_files/
+
+set_local_webhook.py

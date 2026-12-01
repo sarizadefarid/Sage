@@ -1,3 +1,4 @@
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -7,6 +8,7 @@ from app.database import SessionLocal
 from app.services.chat_services import process_message
 from app.services.user_services import get_or_create_user
 from app.states.chat_states import ChatStates
+from app.utils.telegram import send_long_message
 
 router = Router()
 
@@ -35,4 +37,4 @@ async def handle_chat_message(message: Message):
             db=db,
         )
 
-    await message.answer(response)
+    await send_long_message(message, response)

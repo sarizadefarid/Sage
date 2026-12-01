@@ -78,11 +78,18 @@ async def handle_voice_message(message: Message, state: FSMContext):
                     "TTS failed. Falling back to text."
                 )
 
-        await message.answer(
-            f"🎙 Eşidilən mətn:\n{transcription}\n\n"
-            f"🤖 Sage:\n{response}",
-            parse_mode=None,
-        )
+                await message.answer(
+                    f"🎙 Eşidilən mətn:\n{transcription}\n\n"
+                    f"🤖 Sage:\n{response}",
+                    parse_mode=None,
+                )
+
+        else:
+            await message.answer(
+                f"🎙 Eşidilən mətn:\n{transcription}\n\n"
+                f"🤖 Sage:\n{response}",
+                parse_mode=None,
+            )
 
     except Exception:
         logger.exception("Voice message processing failed.")

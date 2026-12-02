@@ -1,5 +1,6 @@
 
 import logging
+import shutil
 from pathlib import Path
 from uuid import uuid4
 
@@ -27,7 +28,7 @@ async def handle_voice_message(message: Message, state: FSMContext):
     outgoing_dir.mkdir(parents=True, exist_ok=True)
 
     audio_path = incoming_dir / f"{uuid4().hex}.ogg"
-    speech_path = outgoing_dir / f"{uuid4().hex}.ogg"
+    speech_dir = outgoing_dir / f"tts_{uuid4().hex}"
 
     try:
         await message.bot.download(
@@ -63,20 +64,19 @@ async def handle_voice_message(message: Message, state: FSMContext):
 
         if live_voice:
             try:
-                await process_text_to_speech(
+                speech_files = await process_text_to_speech(
                     response,
-                    speech_path,
+                    speech_dir,
                 )
 
-                await message.answer_voice(
-                    voice=FSInputFile(speech_path),
-                    caption="🔊 Sage AI",
-                )
+                for index, speech_file in enumerate(speech_files):
+                    await message.answer_voice(
+                        voice=FSInputFile(speech_file),
+                        caption="🔊 Sage AI" if index == 0 else None,
+                    )
 
             except Exception:
-                logger.exception(
-                    "TTS failed. Falling back to text."
-                )
+                logger.exception("TTS failed. Falling back to text.")
 
                 await message.answer(
                     f"🎙 Eşidilən mətn:\n{transcription}\n\n"
@@ -100,4 +100,6 @@ async def handle_voice_message(message: Message, state: FSMContext):
 
     finally:
         audio_path.unlink(missing_ok=True)
-        speech_path.unlink(missing_ok=True)
+
+        if speech_dir.exists():
+            shutil.rmtree(speech_dir, ignore_errors=True)

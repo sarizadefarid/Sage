@@ -1,7 +1,7 @@
 
-import asyncio
 import logging
 import re
+import shutil
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,39 +13,57 @@ MAX_CHUNK_SIZE = 3500
 
 
 def split_text(text: str) -> list[str]:
-    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    text = text.strip()
 
-    chunks = []
+    if not text:
+        return []
+
+    sentences = re.split(r"(?<=[.!?؟])\s+", text)
+
+    chunks: list[str] = []
     current = ""
 
     for sentence in sentences:
-        if len(sentence) > MAX_CHUNK_SIZE:
-            if current:
-                chunks.append(current)
-                current = ""
+        sentence = sentence.strip()
 
-            words = sentence.split()
-
-            for word in words:
-                if len(word) > MAX_CHUNK_SIZE:
-                    raise ValueError("Tək söz TTS limitini keçir.")
-
-                if current and len(current) + len(word) + 1 > MAX_CHUNK_SIZE:
-                    chunks.append(current)
-                    current = word
-                else:
-                    current = f"{current} {word}".strip()
-
+        if not sentence:
             continue
 
         candidate = f"{current} {sentence}".strip()
 
-        if len(candidate) > MAX_CHUNK_SIZE:
-            if current:
-                chunks.append(current)
-            current = sentence
-        else:
+        if len(candidate) <= MAX_CHUNK_SIZE:
             current = candidate
+            continue
+
+        if current:
+            chunks.append(current)
+            current = ""
+
+        if len(sentence) <= MAX_CHUNK_SIZE:
+            current = sentence
+            continue
+
+        words = sentence.split()
+
+        for word in words:
+            if len(word) > MAX_CHUNK_SIZE:
+                if current:
+                    chunks.append(current)
+                    current = ""
+
+                for start in range(0, len(word), MAX_CHUNK_SIZE):
+                    chunks.append(word[start:start + MAX_CHUNK_SIZE])
+
+                continue
+
+            candidate = f"{current} {word}".strip()
+
+            if len(candidate) <= MAX_CHUNK_SIZE:
+                current = candidate
+            else:
+                if current:
+                    chunks.append(current)
+                current = word
 
     if current:
         chunks.append(current)
@@ -53,89 +71,38 @@ def split_text(text: str) -> list[str]:
     return chunks
 
 
-async def merge_audio_files(
-    audio_files: list[Path],
-    output_path: Path,
-    work_dir: Path,
-) -> None:
-    concat_file = work_dir / "concat.txt"
-
-    lines = [
-        f"file '{audio_file.name}'"
-        for audio_file in audio_files
-    ]
-
-    concat_file.write_text(
-        "\n".join(lines),
-        encoding="utf-8",
-    )
-
-    process = await asyncio.create_subprocess_exec(
-        "ffmpeg",
-        "-y",
-        "-f", "concat",
-        "-safe", "0",
-        "-i", str(concat_file),
-        "-c:a", "libopus",
-        "-b:a", "64k",
-        "-vbr", "on",
-        "-application", "voip",
-        "-f", "ogg",
-        str(output_path),
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.PIPE,
-    )
-
-    _, stderr = await process.communicate()
-
-    if process.returncode != 0:
-        logger.error(
-            "FFmpeg merge failed: %s",
-            stderr.decode(errors="replace"),
-        )
-        raise RuntimeError("Audio faylları birləşdirilə bilmədi.")
-
-
 async def process_text_to_speech(
     text: str,
-    output_path: Path,
-) -> Path:
-    if not text.strip():
+    output_dir: Path,
+) -> list[Path]:
+    if not text or not text.strip():
         raise ValueError("TTS üçün mətn boşdur.")
 
     chunks = split_text(text)
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    work_dir = output_path.parent / f"tts_{uuid4().hex}"
+    work_dir = output_dir / f"tts_{uuid4().hex}"
     work_dir.mkdir(parents=True, exist_ok=True)
 
+    audio_files: list[Path] = []
+
     try:
-        audio_files = []
-
         for index, chunk in enumerate(chunks):
-            chunk_path = work_dir / f"part_{index}.wav"
+            audio_path = work_dir / f"part_{index}.mp3"
 
-            await generate_speech(chunk, chunk_path)
+            await generate_speech(chunk, audio_path)
 
-            if not chunk_path.exists() or chunk_path.stat().st_size == 0:
-                raise ValueError("TTS audio hissəsi yaradılmadı.")
+            if not audio_path.exists() or audio_path.stat().st_size == 0:
+                raise RuntimeError(
+                    f"TTS audio hissəsi yaradılmadı: {index}"
+                )
 
-            audio_files.append(chunk_path)
+            audio_files.append(audio_path)
 
-        await merge_audio_files(
-            audio_files,
-            output_path,
-            work_dir,
-        )
+        return audio_files
 
-        if not output_path.exists() or output_path.stat().st_size == 0:
-            raise ValueError("Yekun audio faylı yaradılmadı.")
-
-        return output_path
-
-    finally:
-        for file in work_dir.iterdir():
-            file.unlink(missing_ok=True)
-
-        work_dir.rmdir()
+    except Exception:
+        logger.exception("TTS audio generation failed.")
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise

@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 from app.ai.client import client
@@ -28,7 +29,7 @@ async def generate_speech(text: str, output_path: Path) -> None:
             "Adapt your tone naturally to the meaning of the text while preserving "
             "a consistent and recognizable Sage voice identity."
         ),
-        response_format="wav",
+        response_format="mp3",
     )
 
     response.write_to_file(output_path)

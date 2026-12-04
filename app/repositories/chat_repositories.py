@@ -8,7 +8,7 @@ async def find_by_user_id(user_id: int, db: AsyncSession):
     stmt = (
         select(ChatMessage)
         .where(ChatMessage.user_id == user_id)
-        .order_by(ChatMessage.created_at.desc())
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(20)
     )
 
@@ -24,8 +24,7 @@ async def save_message(user_id: int, role: str, content: str, db: AsyncSession):
 
     try:
         db.add(message)
-        await db.commit()
-        await db.refresh(message)
+        await db.flush()
 
         return message
 

@@ -3,22 +3,25 @@ name = "sage"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi",
-    "uvicorn",
-    "tavily-python",
-    "python-dotenv",
-    "pydantic",
-    "pydantic-settings",
-    "httpx",
-    "aiogram",
-    "sqlalchemy[asyncio]",
-    "greenlet",
-    "asyncpg",
-    "openai",
-    "alembic",
+    "fastapi==0.162.2",
+    "uvicorn==0.54.0",
+    "tavily-python==0.1.2",
+    "aiofiles==25.1.0",
+    "python-dotenv==1.2.4",
+    "pydantic==2.13.5",
+    "pydantic-settings==2.16.3",
+    "aiogram==3.31.0",
+    "sqlalchemy[asyncio]==2.1.8",
+    "greenlet==3.5.6",
+    "asyncpg==0.32.0",
+    "openai==3.57.0",
+    "alembic==1.20.1",
     "yt-dlp[default]",
     "redis>=5.0.0"
 ]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0", "pytest-asyncio==1.5.0"]
 
 [tool.vercel]
 entrypoint = "app.api.main:app"

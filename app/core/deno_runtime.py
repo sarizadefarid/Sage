@@ -1,4 +1,5 @@
 
+import hashlib
 import platform
 import shutil
 import urllib.request
@@ -31,8 +32,18 @@ def get_deno_path() -> str:
     DENO_DIR.mkdir(parents=True, exist_ok=True)
 
     archive_path = DENO_DIR / "deno.zip"
-
+    checksum_url = DENO_URL + ".sha256sum"
     urllib.request.urlretrieve(DENO_URL, archive_path)
+    try:
+        with urllib.request.urlopen(checksum_url, timeout=20) as response:
+            checksums = response.read().decode("utf-8")
+        expected = checksums.strip().split()[0]
+        digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+        if digest != expected:
+            raise RuntimeError("Deno arxivinin SHA-256 yoxlaması uğursuz oldu.")
+    except Exception:
+        archive_path.unlink(missing_ok=True)
+        raise
 
     with zipfile.ZipFile(archive_path, "r") as archive:
         archive.extract("deno", DENO_DIR)

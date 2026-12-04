@@ -262,7 +262,7 @@ async def generate_response(
         tools=[SEARCH_TOOL],
     )
 
-    for _ in range(3):
+    for _ in range(5):
         assistant_message = response.choices[0].message
 
         if not assistant_message.tool_calls:
@@ -272,26 +272,20 @@ async def generate_response(
 
         for tool_call in assistant_message.tool_calls:
             if tool_call.function.name != "search_web":
-                continue
-
-            arguments = json.loads(tool_call.function.arguments)
-
-            query = arguments["query"]
-
-            search_results = await research_web(query)
-
-            tool_result = {
-                "query": query,
-                "answer": search_results.get("answer"),
-                "results": [
-                    {
-                        "title": item.get("title"),
-                        "url": item.get("url"),
-                        "content": item.get("content"),
+                tool_result = {"error": f"Naməlum alət: {tool_call.function.name}"}
+            else:
+                try:
+                    arguments = json.loads(tool_call.function.arguments)
+                    search_results = await research_web(arguments["query"])
+                    tool_result = {
+                        "query": arguments["query"],
+                        "answer": search_results.get("answer"),
+                        "results": [{"title": item.get("title"), "url": item.get("url"),
+                                     "content": item.get("content")}
+                                    for item in search_results.get("results", [])],
                     }
-                    for item in search_results.get("results", [])
-                ],
-            }
+                except Exception as exc:
+                    tool_result = {"error": str(exc)}
 
             messages.append(
                 {
@@ -309,4 +303,6 @@ async def generate_response(
             tools=[SEARCH_TOOL],
         )
 
+    if response.choices[0].message.tool_calls:
+        return "Sorğunu tamamlamaq üçün axtarış addımları limitə çatdı. Zəhmət olmasa daha konkret sorğu göndərin."
     return extract_text_from_response(response)

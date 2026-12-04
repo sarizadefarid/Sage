@@ -3,12 +3,11 @@ from tavily import AsyncTavilyClient
 
 from app.core.config import settings
 
-client = AsyncTavilyClient(
-    api_key=settings.TAVILY_API_KEY
-)
-
 
 async def search_web(query: str) -> dict:
+    if not settings.TAVILY_API_KEY:
+        raise RuntimeError("Veb axtarış üçün Tavily API açarı konfiqurasiya edilməyib.")
+    client = AsyncTavilyClient(api_key=settings.TAVILY_API_KEY)
     response = await client.search(
         query=query,
         search_depth="basic",

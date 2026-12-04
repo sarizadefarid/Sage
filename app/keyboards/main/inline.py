@@ -4,17 +4,17 @@ settings_keyboard = InlineKeyboardMarkup(
     inline_keyboard=[
         [
             InlineKeyboardButton(
-                text=" Language",
+                text="Dil",
                 callback_data="settings:language"
             ),
             InlineKeyboardButton(
-                text=" AI model",
+                text="AI modeli",
                 callback_data="settings:model"
             )
         ],
         [
             InlineKeyboardButton(
-                text=" Reset parameters",
+                text="Parametrləri sıfırla",
                 callback_data="settings:clear"
             )
         ]

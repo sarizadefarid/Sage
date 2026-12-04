@@ -12,8 +12,24 @@ logger = logging.getLogger(__name__)
 MAX_CHUNK_SIZE = 3500
 
 
+def clean_text_for_speech(text: str) -> str:
+    text = re.sub(r"```[\s\S]*?```", " ", text)
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+    text = re.sub(r"!\[([^]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"\[([^]]+)\]\((https?://[^)]+)\)", r"\1", text)
+    text = re.sub(r"https?://\S+|www\.\S+", " ", text)
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*[-*_]{3,}\s*$", " ", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*>\s?", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*\d+[.)]\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"[*_~]", "", text)
+    text = re.sub(r"[^\w\s.,!?;:()'’\"–—…-]", " ", text, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def split_text(text: str) -> list[str]:
-    text = text.strip()
+    text = clean_text_for_speech(text)
 
     if not text:
         return []
@@ -89,7 +105,7 @@ async def process_text_to_speech(
 
     try:
         for index, chunk in enumerate(chunks):
-            audio_path = work_dir / f"part_{index}.mp3"
+            audio_path = work_dir / f"part_{index}.ogg"
 
             await generate_speech(chunk, audio_path)
 

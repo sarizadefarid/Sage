@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, Identity, String, func
+from sqlalchemy import BigInteger, DateTime, Identity, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -14,7 +14,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(BigInteger,Identity(always=True), primary_key=True)
 
-    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     username: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
@@ -27,3 +27,5 @@ class User(Base):
         "ChatMessage",
         back_populates="user"
     )
+
+    __table_args__ = (UniqueConstraint("telegram_id", name="uq_users_telegram_id"),)

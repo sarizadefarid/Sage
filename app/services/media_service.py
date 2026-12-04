@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from pathlib import Path
+from uuid import uuid4
 
 import yt_dlp
 
@@ -13,12 +14,20 @@ MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 async def extract_audio_from_youtube(url: str) -> str:
-    output_template = str(MEDIA_DIR / "%(title)s.%(ext)s")
+    job_id = uuid4().hex
+    output_template = str(MEDIA_DIR / f"{job_id}.%(ext)s")
+
+    def duration_filter(info, *, incomplete):
+        duration = info.get("duration")
+        if duration and duration > 3600:
+            return "Video 60 dəqiqə limitini keçir."
 
     options = {
         "format": "bestaudio/best",
         "outtmpl": output_template,
         "noplaylist": True,
+        "max_filesize": 49 * 1024 * 1024,
+        "match_filter": duration_filter,
         "quiet": True,
         "js_runtimes": {
             "deno": {
@@ -39,7 +48,12 @@ async def extract_audio_from_youtube(url: str) -> str:
             )
             return ydl.prepare_filename(info)
 
-    return await asyncio.to_thread(download)
+    try:
+        return await asyncio.to_thread(download)
+    except Exception:
+        for partial_file in MEDIA_DIR.glob(f"{job_id}.*"):
+            partial_file.unlink(missing_ok=True)
+        raise
 
 
 async def convert_audio_to_mp3(audio_path: str) -> str:
@@ -75,4 +89,9 @@ async def convert_audio_to_mp3(audio_path: str) -> str:
 
 async def process_youtube_link(url: str) -> str:
     audio_path = await extract_audio_from_youtube(url)
-    return await convert_audio_to_mp3(audio_path)
+    try:
+        return await convert_audio_to_mp3(audio_path)
+    except Exception:
+        Path(audio_path).unlink(missing_ok=True)
+        Path(audio_path).with_suffix(".mp3").unlink(missing_ok=True)
+        raise

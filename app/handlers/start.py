@@ -1,10 +1,7 @@
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import (
-    CallbackQuery,
-    Message,
-)
+from aiogram.types import CallbackQuery, Message
 
 from app.database import SessionLocal
 from app.keyboards.chat.keyboard import get_chat_keyboard
@@ -19,54 +16,36 @@ router = Router()
 @router.message(CommandStart())
 async def start_handler(message: Message):
     telegram_user = message.from_user
-
+    if telegram_user is None:
+        return
     async with SessionLocal() as db:
-        user = await get_or_create_user(
-            telegram_id=telegram_user.id,
-            username=telegram_user.username,
-            first_name=telegram_user.first_name,
-            db=db,
-        )
-
-    await message.answer(
-        f"Hello, {user.first_name}! I am Sage. How can I assist you today?",
-        reply_markup=main_keyboard,
-    )
+        user = await get_or_create_user(telegram_id=telegram_user.id, username=telegram_user.username,
+                                        first_name=telegram_user.first_name, db=db)
+    await message.answer(f"Salam, {user.first_name or 'dostum'}! Mən Sage. Sizə necə kömək edə bilərəm?",
+                         reply_markup=main_keyboard)
 
 
 @router.message(Command(commands=["help"]))
 async def help_handler(message: Message):
-    await message.answer(
-        "Here are the commands you can use:\n"
-        "/start - Start the bot\n"
-        "/help - Show this help message"
-    )
+    await message.answer("İstifadə edə biləcəyiniz əmrlər:\n/start — Botu başladın\n/help — Bu məlumatı göstərin")
 
 
 @router.message(F.text == "ℹ️ Haqqında")
 async def about_handler(message: Message):
-    await message.answer("Sage is your personal AI assistant.")
+    await message.answer("Sage şəxsi süni intellekt köməkçinizdir.")
 
 
 @router.message(F.text == "⚙️ Parametrlər")
 async def settings_handler(message: Message):
-    await message.answer(
-        "Parametrləri buradan idarə edə bilərsən:", reply_markup=settings_keyboard
-    )
+    await message.answer("Parametrləri buradan idarə edə bilərsiniz:", reply_markup=settings_keyboard)
 
 
 @router.message(F.text == "🤖 AI ilə söhbət")
 async def chat_mode_handler(message: Message, state: FSMContext):
     await state.set_state(ChatStates.waiting_for_message)
-
-    await state.update_data(live_voice=False)
-
-    keyboard = get_chat_keyboard(live_voice=False)
-
-    await message.answer(
-        "AI söhbət rejiminə keçdin!",
-        reply_markup=keyboard
-    )
+    data = await state.get_data()
+    live_voice = bool(data.get("live_voice", False))
+    await message.answer("AI söhbət rejiminə keçdiniz!", reply_markup=get_chat_keyboard(live_voice))
 
 
 @router.callback_query(F.data == "settings:language")
@@ -90,20 +69,13 @@ async def clear_handler(callback: CallbackQuery):
 @router.message(F.text.in_({"🎙 Live Voice: ON", "🎙 Live Voice: OFF"}))
 async def toggle_live_voice(message: Message, state: FSMContext):
     data = await state.get_data()
-    current_mode = data.get("live_voice", False)
-
-    new_mode = not current_mode
-
+    new_mode = not bool(data.get("live_voice", False))
     await state.update_data(live_voice=new_mode)
-
-    keyboard = get_chat_keyboard(live_voice=new_mode)
-
     status = "aktivləşdirildi" if new_mode else "deaktivləşdirildi"
-
-    await message.answer(f"Live Voice rejimi {status}.", reply_markup=keyboard)
+    await message.answer(f"Live Voice rejimi {status}.", reply_markup=get_chat_keyboard(new_mode))
 
 
 @router.message(F.text == "🚪 Çıxış")
 async def exit_handler(message: Message, state: FSMContext):
     await state.clear()
-    await message.answer("Söhbət rejimindən çıxdın!", reply_markup=main_keyboard)
+    await message.answer("Söhbət rejimindən çıxdınız!", reply_markup=main_keyboard)

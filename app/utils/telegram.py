@@ -2,7 +2,7 @@
 from aiogram.types import Message
 
 
-def split_message(text: str, limit: int = 4000) -> list[str]:
+def split_message(text: str, limit: int = 4096) -> list[str]:
     chunks = []
 
     while len(text) > limit:
@@ -27,7 +27,4 @@ async def send_long_message(message: Message, text: str) -> None:
     chunks = split_message(text)
 
     for chunk in chunks:
-        await message.answer(
-            chunk,
-            parse_mode=None
-        )
+        await message.answer(chunk, parse_mode=None)

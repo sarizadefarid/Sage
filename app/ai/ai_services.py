@@ -1,4 +1,6 @@
 import json
+import logging
+from datetime import datetime, timezone
 
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolParam
 
@@ -8,9 +10,12 @@ from app.ai.client import (
 )
 from app.research.research_service import research_web
 
+logger = logging.getLogger(__name__)
+
 
 def get_system_prompt() -> str:
-    return """
+    current_date = datetime.now(timezone.utc).date().isoformat()
+    return f"""
 # IDENTITY
 
 You are Sage, an advanced, professional, general-purpose AI assistant.
@@ -53,6 +58,12 @@ Never reveal private internal reasoning.
 Provide concise explanations and relevant conclusions instead.
 
 # RESEARCH AND INFORMATION
+
+The current date is {current_date} (UTC). Your training data may be older.
+For questions about current events, recent news, today's facts, or the latest
+developments, call search_web before answering. Base current claims only on
+returned search results and cite them inline as [1], [2], and so on.
+Never say you lack internet access when search_web returns results.
 
 When answering research-related questions:
 
@@ -262,11 +273,14 @@ async def generate_response(
         tools=[SEARCH_TOOL],
     )
 
+    sources: list[dict] = []
+    source_ids: dict[str, int] = {}
+
     for _ in range(5):
         assistant_message = response.choices[0].message
 
         if not assistant_message.tool_calls:
-            return extract_text_from_response(response)
+            return _append_sources(extract_text_from_response(response), sources)
 
         messages.append(assistant_message)
 
@@ -277,15 +291,37 @@ async def generate_response(
                 try:
                     arguments = json.loads(tool_call.function.arguments)
                     search_results = await research_web(arguments["query"])
+                    tool_sources = []
+                    for item in search_results.get("results", []):
+                        url = item.get("url")
+                        if not url:
+                            continue
+                        source_id = source_ids.get(url)
+                        if source_id is None:
+                            source_id = len(sources) + 1
+                            source_ids[url] = source_id
+                            sources.append({
+                                "id": source_id,
+                                "title": item.get("title"),
+                                "url": url,
+                                "published_date": item.get("published_date") or item.get("date"),
+                            })
+                        tool_sources.append({
+                            "id": source_id,
+                            "title": item.get("title"),
+                            "url": url,
+                            "content": item.get("content"),
+                            "published_date": item.get("published_date") or item.get("date"),
+                            "score": item.get("score"),
+                        })
                     tool_result = {
                         "query": arguments["query"],
                         "answer": search_results.get("answer"),
-                        "results": [{"title": item.get("title"), "url": item.get("url"),
-                                     "content": item.get("content")}
-                                    for item in search_results.get("results", [])],
+                        "results": tool_sources,
                     }
                 except Exception as exc:
-                    tool_result = {"error": str(exc)}
+                    logger.warning("Web research tool failed (%s).", type(exc).__name__)
+                    tool_result = {"error": "Cari veb axtarış sorğusu uğursuz oldu."}
 
             messages.append(
                 {
@@ -305,4 +341,18 @@ async def generate_response(
 
     if response.choices[0].message.tool_calls:
         return "Sorğunu tamamlamaq üçün axtarış addımları limitə çatdı. Zəhmət olmasa daha konkret sorğu göndərin."
-    return extract_text_from_response(response)
+    return _append_sources(extract_text_from_response(response), sources)
+
+
+def _append_sources(answer: str, sources: list[dict]) -> str:
+    missing_sources = [source for source in sources if source["url"] not in answer]
+    if not missing_sources:
+        return answer
+
+    lines = ["", "Mənbələr:"]
+    for source in missing_sources:
+        title = source.get("title") or source["url"]
+        published_date = source.get("published_date")
+        date_text = f" ({published_date})" if published_date else ""
+        lines.append(f"[{source['id']}] {title}{date_text} — {source['url']}")
+    return f"{answer}\n" + "\n".join(lines)

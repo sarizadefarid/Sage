@@ -44,3 +44,41 @@ async def test_search_library_missing_does_not_break_application_import(monkeypa
         assert "kitabxanası quraşdırılmayıb" in str(error)
     else:
         raise AssertionError("Missing Tavily dependency should be reported as a search error")
+
+
+async def test_research_tool_returns_and_appends_source_metadata(monkeypatch):
+    tool_call = SimpleNamespace(
+        id="call-search",
+        function=SimpleNamespace(
+            name="search_web",
+            arguments='{"query":"Latest AI news December 2026"}',
+        ),
+    )
+    tool_response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=[tool_call]))]
+    )
+    final_response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=None, content="Son AI xəbərləri."))]
+    )
+    request = AsyncMock(side_effect=[tool_response, final_response])
+    research = AsyncMock(return_value={
+        "answer": "Tavily xülasəsi",
+        "results": [{
+            "title": "AI xəbərləri",
+            "url": "https://example.com/ai-news",
+            "content": "Yeni model elan edildi.",
+            "published_date": "2026-12-03",
+            "score": 0.95,
+        }],
+    })
+    monkeypatch.setattr(ai_services, "send_request_to_openai", request)
+    monkeypatch.setattr(ai_services, "research_web", research)
+    monkeypatch.setattr(ai_services, "extract_text_from_response", lambda response: "Son AI xəbərləri.")
+
+    answer = await ai_services.generate_response("Latest AI news December 2026", [])
+
+    assert research.await_count == 1
+    tool_message = request.await_args_list[1].kwargs["messages"][-1]
+    assert '"published_date": "2026-12-03"' in tool_message["content"]
+    assert "https://example.com/ai-news" in answer
+    assert "2026-12-03" in answer

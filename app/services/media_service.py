@@ -1,7 +1,6 @@
 import asyncio
 import logging
 from pathlib import Path
-from uuid import uuid4
 
 import yt_dlp
 
@@ -17,21 +16,27 @@ async def extract_audio_from_youtube(url: str) -> str:
     output_template = str(MEDIA_DIR / "%(title)s.%(ext)s")
 
     options = {
-    "format": "bestaudio/best",
-    "outtmpl": output_template,
-    "noplaylist": True,
-    "quiet": True,
-    "js_runtimes": {
-        "deno": {
-            "path": get_deno_path(),
-        }
-    },
-    "remote_components": ["ejs:github"],
-}
+        "format": "bestaudio/best",
+        "outtmpl": output_template,
+        "noplaylist": True,
+        "quiet": True,
+        "js_runtimes": {
+            "deno": {
+                "path": get_deno_path(),
+            }
+        },
+        "remote_components": ["ejs:github"],
+    }
 
-    def download():
+    def download() -> str:
         with yt_dlp.YoutubeDL(options) as ydl:
+            logger.info("Starting YouTube download: %s", url)
             info = ydl.extract_info(url, download=True)
+            logger.info(
+                "YouTube download completed: %s | duration: %s",
+                info.get("title"),
+                info.get("duration"),
+            )
             return ydl.prepare_filename(info)
 
     return await asyncio.to_thread(download)

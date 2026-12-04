@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+import builtins
 
 from app.ai import ai_services
+from app.research import search_client
 
 
 async def test_unknown_tool_returns_tool_error_and_continues(monkeypatch):
@@ -24,3 +26,21 @@ async def test_unknown_tool_returns_tool_error_and_continues(monkeypatch):
     assert result == "Hazırdır"
     second_messages = request.await_args_list[1].kwargs["messages"]
     assert "Naməlum alət" in second_messages[-1]["content"]
+
+
+async def test_search_library_missing_does_not_break_application_import(monkeypatch):
+    monkeypatch.setattr(search_client.settings, "TAVILY_API_KEY", "test-key")
+    original_import = builtins.__import__
+
+    def import_without_tavily(name, *args, **kwargs):
+        if name == "tavily":
+            raise ModuleNotFoundError("No module named 'tavily'")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_tavily)
+    try:
+        await search_client.search_web("test")
+    except RuntimeError as error:
+        assert "kitabxanası quraşdırılmayıb" in str(error)
+    else:
+        raise AssertionError("Missing Tavily dependency should be reported as a search error")
